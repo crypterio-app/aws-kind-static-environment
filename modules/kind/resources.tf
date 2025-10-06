@@ -12,24 +12,34 @@ provider "helm" {
   }
 }
 
-
+###---ArgoCD
 resource "helm_release" "argocd" {
-  name  = "argocd"
+  name             = "argocd"
   repository       = "https://argoproj.github.io/argo-helm"
   chart            = "argo-cd"
   namespace        = "argocd"
-  version          = "4.10.0"
+  version          = "8.5.3" # Check for latest version if needed
   create_namespace = true
-  timeout = 300
+
+  cleanup_on_fail = true
+  dependency_update = true
 
   values = [
     <<EOT
-controller:
-  enableStatefulSet: true
+crds:
+  install: true   # install CRDs with the chart
+  keep: false     # remove CRDs on helm uninstall
+  
+server:
+  service:
+    type: ClusterIP  # or NodePort/ClusterIP as needed
+  extraArgs:
+    - --insecure  # only for development
 
 configs:
   secret:
-    argocdServerAdminPassword: $2a$10$lgcvwdvggWeLl1AN14NWsePcWQczWHRQH2eiUNL9w/gN6NaelDl.G
+    argocdServerAdminPassword: "$2a$10$lgcvwdvggWeLl1AN14NWsePcWQczWHRQH2eiUNL9w/gN6NaelDl.G"  # Optional password override
+
    EOT
   ]
   depends_on = [kind_cluster.default]
@@ -52,47 +62,7 @@ resource "null_resource" "wait_for_argocd" {
   depends_on = [helm_release.argocd]
 }
 
-resource "helm_release" "metallb" {
-  name             = "metallb"
-  repository       = "https://metallb.github.io/metallb"
-  chart            = "metallb"
-  namespace        = "metallb"
-  version          = "0.10.3"
-  create_namespace = true
-  timeout = 300
-  values = [
-    <<-EOF
-  configInline:
-    address-pools:
-    - name: default
-      protocol: layer2
-      addresses:
-      - 172.18.255.1-172.18.255.250
-  EOF
-  ]
-  depends_on = [
-    kind_cluster.default
-  ]
-}
-
-resource "null_resource" "wait_for_metallb" {
-  triggers = {
-    key = uuid()
-  }
-
-  provisioner "local-exec" {
-    command = <<EOF
-      printf "\nWaiting for the metallb controller...\n"
-      kubectl wait --namespace ${helm_release.metallb.namespace} \
-        --for=condition=ready pod \
-        --selector=app.kubernetes.io/component=speaker \
-        --timeout=90s
-    EOF
-  }
-  depends_on = [helm_release.metallb]
-}
-
-
+###--- Nginx Ingress 
 resource "helm_release" "ingress_nginx" {
   name       = "ingress-nginx"
   repository = "https://kubernetes.github.io/ingress-nginx"
@@ -116,14 +86,16 @@ controller:
   service:
     type: "LoadBalancer"
   watchIngressWithoutClass: true
-  nodeSelector:
-    ingress-ready: "true"
-  tolerations:
-    - key: "node-role.kubernetes.io/master"
-      operator: "Equal"
-      effect: "NoSchedule"
+  #nodeSelector:
+  #  ingress-ready: "true"
+  #tolerations:
+  #  - key: "node-role.kubernetes.io/master"
+  #    operator: "Equal"
+  #    effect: "NoSchedule"
   publishService:
-    enabled: true
+    enabled: false
+  extraArgs:
+    publish-status-address: "localhost"
 EOT
   ]
   depends_on = [kind_cluster.default]
