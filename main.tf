@@ -1,3 +1,4 @@
+
 terraform {
   required_providers {
     aws = {
@@ -116,11 +117,15 @@ resource "aws_instance" "instance" {
    source      = "./modules/kind/variables.tf"
    destination = "/tmp/variables.tf"
 }
+  provisioner "file" {
+   source      = "./modules/kind/template.tfvars"
+   destination = "/tmp/template.tfvars"
+}
 
   provisioner "remote-exec" {
   inline = [
-    "cd /tmp/ && sudo terraform init",
-    "sudo terraform validate && sudo terraform apply -auto-approve",
+    "cd /tmp/ && sudo terraform init && sudo terraform validate",
+    "sudo terraform apply -var-file="template.tfvars" -auto-approve",
     "sudo terraform state list && sleep 5"
   ]
 }
