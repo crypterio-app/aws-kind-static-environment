@@ -89,8 +89,8 @@ resource "aws_instance" "instance" {
   provisioner "remote-exec" {
     inline = [
       "sudo apt-get update -y && sudo apt-get install unzip jq docker.io -y",
-      "sudo wget https://releases.hashicorp.com/terraform/0.14.8/terraform_0.14.8_linux_amd64.zip",
-      "sudo unzip terraform_0.14.8_linux_amd64.zip && sudo mv terraform /usr/local/bin/",
+      "sudo wget https://releases.hashicorp.com/terraform/1.10.4/terraform_1.10.4_linux_amd64.zip",
+      "sudo unzip terraform_1.10.4_linux_amd64.zip && sudo mv terraform /usr/local/bin/",
       "sudo sleep 5 && terraform version",
       "sudo curl -LO https://storage.googleapis.com/kubernetes-release/release/$(curl -s https://storage.googleapis.com/kubernetes-release/release/stable.txt)/bin/linux/amd64/kubectl",
       "sudo chmod +x ./kubectl && sudo mv ./kubectl /usr/local/bin/kubectl",
@@ -112,10 +112,15 @@ resource "aws_instance" "instance" {
    source      = "./modules/kind/providers.tf"
    destination = "/tmp/providers.tf"
 }
+  provisioner "file" {
+   source      = "./modules/kind/variables.tf"
+   destination = "/tmp/variables.tf"
+}
+
   provisioner "remote-exec" {
   inline = [
     "cd /tmp/ && sudo terraform init",
-    "sudo terraform plan && sudo terraform apply -auto-approve",
+    "sudo terraform validate && sudo terraform apply -auto-approve",
     "sudo terraform state list && sleep 5"
   ]
 }
