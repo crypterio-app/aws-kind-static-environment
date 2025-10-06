@@ -1,14 +1,11 @@
 
+
 terraform {
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 3.65.0"
-    }
 
     kind = {
-      source  = "kyma-incubator/kind"
-      version = "0.0.11"
+      source  = "tehcyx/kind"
+      version = "~> 0.5.1"  # Adjust to latest stable version you use
     }
 
     kubernetes = {
@@ -42,5 +39,5 @@ terraform {
    }
  }
 
-  required_version = ">= 0.14.8"
+  required_version = ">= 1.10"
 }
