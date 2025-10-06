@@ -1,4 +1,4 @@
-###---<Local Environment Configuration>---###
+
 provider "kind" {
 }
 
@@ -16,45 +16,52 @@ resource "kind_cluster" "default" {
     api_version = "kind.x-k8s.io/v1alpha4"
 
     node {
-      role = "control-plane"
-      image = "kindest/node:v1.23.4"
+      role  = "control-plane"
+      image = "kindest/node:${var.k8s_version}"
 
       kubeadm_config_patches = [
-        "kind: InitConfiguration\nnodeRegistration:\n  kubeletExtraArgs:\n    node-labels: \"ingress-ready=true\"\n"
+        <<-EOT
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+        EOT
       ]
+
       extra_port_mappings {
         container_port = 80
         host_port      = 80
       }
+
       extra_port_mappings {
         container_port = 443
         host_port      = 443
       }
     }
 
+    # Additional control planes for HA
+    dynamic "node" {
+      for_each = toset(range(var.additional_control_planes_count))
+      content {
+        role  = "control-plane"
+        image = "kindest/node:${var.k8s_version}"
+      }
+    }
+    # Additional workers
+    dynamic "node" {
+      for_each = toset(range(var.worker_count))
+      content {
+        role  = "worker"
+        image = "kindest/node:${var.k8s_version}"
+      }
+    }
   }
 }
 
-variable "kind_cluster_name" {
-  type        = string
-  description = "The name of the cluster."
-  default     = "local-cluster"
-}
+resource "null_resource" "export_kubeconfig" {
+  depends_on = [kind_cluster.default]
 
-variable "kind_cluster_config_path" {
-  type        = string
-  description = "The location where this cluster's kubeconfig will be saved to."
-  default     = "~/.kube/config"
-}
-
-variable "ingress_nginx_helm_version" {
-  type        = string
-  description = "The Helm version for the nginx ingress controller."
-  default     = "4.0.6"
-}
-
-variable "ingress_nginx_namespace" {
-  type        = string
-  description = "The nginx ingress namespace (it will be created if needed)."
-  default     = "ingress-nginx"
+  provisioner "local-exec" {
+    command = "echo 'export KUBECONFIG=${kind_cluster.default.kubeconfig_path}' >> ~/.bashrc"
+  }
 }
