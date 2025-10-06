@@ -1,7 +1,7 @@
 <img width="1246" height="600" alt="image" src="https://github.com/user-attachments/assets/3b14f2f2-eb7a-4f2c-81e9-863e920cd535" />
 
 
-## AWS Kind Development | Static Environment 🚀🚀🚀
+## AWS Development | Static Environment 🚀🚀🚀
 Kind (Kubernetes IN Docker) is an open-source tool that allows you to run local Kubernetes clusters where each node is a Docker container.
 
 
